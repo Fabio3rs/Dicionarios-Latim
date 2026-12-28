@@ -29,6 +29,8 @@ jobs:
       CITATIONS_DATABASE_SHA256: 33bc586b4708484ec92273748be8afaff09ee18f5ae55cc7527b61232fdf8446
       CITATIONS_INDEX_SHA256: fef9c52c3c59481c3fa0758f5b00aaee0672f7a597ca4fa3f733974b388579e9
       CITATIONS_SHARD_COUNT: 59
+      FARIA_CITATIONS_TAG: data-faria-v3-citations-rc1
+      FARIA_CITATIONS_MANIFEST: 815588952135cd45bd7c3388418be0d37f36a7c779967baa7d64f460f47e10dc
       FARIA_V3_TAG: data-faria-v3-1962-rc1
       FARIA_V3_MANIFEST: 4b2f819b9b3a3b24babf3980e3092b4e48858463603e931c0388c167cf280738
     defaults:
@@ -216,6 +218,17 @@ jobs:
           done
           python3 -B ../scripts/render_faria_v3.py --assets "$assets" --data public/data \
             --tag "$FARIA_V3_TAG" --manifest-sha256 "$FARIA_V3_MANIFEST"
+
+      - name: Install Faria 1962 citation passages
+        run: |
+          set -euo pipefail
+          assets="$(mktemp -d "$RUNNER_TEMP/faria-citations.XXXXXXXX")"
+          base="https://github.com/Fabio3rs/Dicionarios-Latim/releases/download/$FARIA_CITATIONS_TAG"
+          for file in faria-v3-citations-manifest.json faria-v3-citations-web.tar.gz; do
+            curl --fail --location --retry 3 --output "$assets/$file" "$base/$file"
+          done
+          python3 -B ../scripts/install_faria_v3_citations.py "$assets" public/data \
+            "$FARIA_CITATIONS_TAG" "$FARIA_CITATIONS_MANIFEST" "$FARIA_V3_MANIFEST"
 
       - name: Build Pagefind index
         run: npm run search:index

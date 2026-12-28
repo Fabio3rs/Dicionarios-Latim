@@ -61,7 +61,7 @@ const dataBase = `${baseWithSlash}data`;
       content.appendChild(back);
     }
 
-    function renderCitations(records) {
+    function renderCitations(records, volumeId) {
       if (!Array.isArray(records) || records.length === 0) return;
       const article = content.querySelector(".entry-body");
       if (!article) return;
@@ -70,7 +70,9 @@ const dataBase = `${baseWithSlash}data`;
       wrapper.className = "citation-list";
       const introduction = el(
         "p",
-        "Referências já presentes no v2 e ligadas deterministicamente ao texto latino.",
+        volumeId === "faria-v3"
+          ? "Passagens de The Latin Library com forma identificada automaticamente. A análise não distingue todos os homógrafos."
+          : "Referências já presentes no v2 e ligadas deterministicamente ao texto latino.",
         "muted citation-introduction",
       );
       wrapper.appendChild(introduction);
@@ -290,10 +292,10 @@ const dataBase = `${baseWithSlash}data`;
           const blockName = blockFile.split("/").pop();
           const relative = sidecar.shard_path_template.replace("{block_file}", blockName);
           const shard = await fetchJSON(`${baseWithSlash}data/${vol}/${relative}`).catch(() => null);
-          renderCitations(shard?.entries?.[idParam] || []);
+          renderCitations(shard?.entries?.[idParam] || [], vol);
           return;
         }
-        renderCitations(sidecar.entries?.[idParam] || []);
+        renderCitations(sidecar.entries?.[idParam] || [], vol);
       });
     }
 
