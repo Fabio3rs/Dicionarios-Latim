@@ -183,6 +183,21 @@ const dataBase = `${baseWithSlash}data`;
       if (entry.notas) {
         article.appendChild(section("Notas", el("p", entry.notas)));
       }
+      if (entry.remissoes?.length) {
+        const list = document.createElement("ul");
+        for (const [dest, label] of entry.remissoes) {
+          const li = document.createElement("li");
+          if (dest) {
+            const a = el("a", label || dest);
+            a.href = `${baseWithSlash}viewer?vol=${encodeURIComponent(entry.volume_id)}&id=${encodeURIComponent(dest)}`;
+            li.appendChild(a);
+          } else li.textContent = label;
+          list.appendChild(li);
+        }
+        article.appendChild(section("Remissões", list));
+      }
+      const refs = (entry.referencias || []).map(r => r.filter(Boolean).join(" · ")).filter(Boolean);
+      if (refs.length) article.appendChild(section("Referências do dicionário", safeList(refs)));
       content.appendChild(article);
 
       // — Botão raw —
@@ -231,18 +246,33 @@ const dataBase = `${baseWithSlash}data`;
       const volumeTitle = volume?.title || vol;
       // O sidecar é opcional e carrega em paralelo. Falha ou demora aqui nunca
       // impede a exibição do verbete v2.
-      const citationsIndexPromise = fetchJSON(`${baseWithSlash}data/${vol}/citations.json`).catch(() => null);
+      const citationsIndexPromise = volume?.citations === false ? Promise.resolve(null) : fetchJSON(`${baseWithSlash}data/${vol}/citations.json`).catch(() => null);
       const volMeta = await fetchJSON(`${baseWithSlash}data/${vol}/meta/${vol}.json`);
-      const lookup = await fetchJSON(`${baseWithSlash}data/${vol}/lookup/${vol}-id-to-block.json`);
-      const pos = lookup[idParam];
+      let pos;
+      if (volMeta.ranges) {
+        const { starts, indices, prefix, exceptions } = volMeta.ranges;
+        let lo = 0, hi = starts.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          const pivot = starts[mid].startsWith("p") ? prefix + starts[mid] : starts[mid];
+          if (pivot <= idParam) lo = mid + 1;
+          else hi = mid;
+        }
+        const n = Object.hasOwn(exceptions, idParam) ? exceptions[idParam] : indices[lo - 1];
+        if (volMeta.blocks[n]) pos = { block_file: volMeta.blocks[n].file };
+      } else {
+        const lookup = await fetchJSON(`${baseWithSlash}data/${vol}/lookup/${vol}-id-to-block.json`);
+        if (Object.hasOwn(lookup, idParam)) pos = lookup[idParam];
+      }
       if (!pos) {
         renderError("Verbete não encontrado neste volume.");
         return;
       }
       const blockFile = pos.block_file;
-      const idxInBlock = Number(pos.idx_in_block ?? 0);
+      let idxInBlock = Number(pos.idx_in_block ?? -1);
       const entries = await fetchJSON(`${baseWithSlash}data/${vol}/${blockFile}`);
-      const entry = entries[idxInBlock]?.id === idParam ? entries[idxInBlock] : entries.find((e) => e.id === idParam);
+      if (entries[idxInBlock]?.id !== idParam) idxInBlock = entries.findIndex((e) => e.id === idParam);
+      const entry = entries[idxInBlock];
       if (!entry) {
         renderError("Verbete não localizado no bloco.");
         return;
@@ -250,7 +280,10 @@ const dataBase = `${baseWithSlash}data`;
       const blockIdx = volMeta.blocks.findIndex((b) => b.file === blockFile);
       const positionLabel =
         blockIdx >= 0 ? `bloco ${blockIdx + 1} · item ${idxInBlock + 1}` : `item ${idxInBlock + 1}`;
-      renderEntry(entry, volumeTitle, positionLabel);
+      const detail = volMeta.ranges
+        ? [positionLabel, `PDF p. ${entry.page_num}`, entry.homografo ? `homógrafo ${entry.homografo}` : ""].filter(Boolean).join(" · ")
+        : positionLabel;
+      renderEntry(entry, volumeTitle, detail);
       citationsIndexPromise.then(async (sidecar) => {
         if (!sidecar) return;
         if (sidecar.sharded && sidecar.shard_path_template) {

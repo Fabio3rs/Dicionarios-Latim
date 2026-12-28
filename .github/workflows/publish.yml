@@ -29,6 +29,8 @@ jobs:
       CITATIONS_DATABASE_SHA256: 33bc586b4708484ec92273748be8afaff09ee18f5ae55cc7527b61232fdf8446
       CITATIONS_INDEX_SHA256: fef9c52c3c59481c3fa0758f5b00aaee0672f7a597ca4fa3f733974b388579e9
       CITATIONS_SHARD_COUNT: 59
+      FARIA_V3_TAG: data-faria-v3-1962-rc1
+      FARIA_V3_MANIFEST: 4b2f819b9b3a3b24babf3980e3092b4e48858463603e931c0388c167cf280738
     defaults:
       run:
         working-directory: web
@@ -204,11 +206,27 @@ jobs:
             }
           '
 
+      - name: Render Faria 1962 preview from pinned release
+        run: |
+          set -euo pipefail
+          assets="$(mktemp -d "$RUNNER_TEMP/faria3.XXXXXXXX")"
+          base="https://github.com/Fabio3rs/Dicionarios-Latim/releases/download/$FARIA_V3_TAG"
+          for file in faria-v3.manifest.json faria-v3.sqlite.gz; do
+            curl --fail --location --retry 3 --output "$assets/$file" "$base/$file"
+          done
+          python3 -B ../scripts/render_faria_v3.py --assets "$assets" --data public/data \
+            --tag "$FARIA_V3_TAG" --manifest-sha256 "$FARIA_V3_MANIFEST"
+
       - name: Build Pagefind index
         run: npm run search:index
 
       - name: Build Astro site
         run: npm run build
+
+      - name: Check generated Pages payload
+        run: |
+          set -euo pipefail
+          python3 -B ../scripts/check_faria_pages.py dist
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

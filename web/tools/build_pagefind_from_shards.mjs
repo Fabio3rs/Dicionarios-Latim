@@ -84,6 +84,7 @@ async function main() {
         // que a busca literal do Pagefind encontre a entrada propriamente dita.
         const content = compactText([
           lemmas,
+          entry.variantes_busca,
           entry.definicao,
           entry.translations,
           entry.exemplos,
@@ -99,7 +100,7 @@ async function main() {
           page_bucket: [String(pageBucket(entry.page_num))],
           // Filtro interno usado pela interface para colocar a entrada literal
           // antes dos resultados flexíveis produzidos pelo stemming.
-          lemma_exact: lemmas.map(normalizeLemma).filter(Boolean),
+          lemma_exact: [...lemmas, ...(entry.variantes_busca || [])].map(normalizeLemma).filter(Boolean),
         };
         if (entry.morfologia) {
           filters.morfologia = [entry.morfologia];
